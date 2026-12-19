@@ -477,3 +477,62 @@ Unchanged: comparison counting, transitive reachability (bitset closure), duplic
 **Probe (N=100):** Cocktail Bogo ≈ 1.6 s/trial (was the stuck row that blocked the full run), Bogosort ≈ 0.93 s/trial, Slowsort ≈ 0.13 s/trial, Ford-Johnson ≈ 1 ms/trial — the suite now runs to completion (see `research/results_2026-11.txt` for the fresh full-suite table, produced with this harness).
 
 **Reproducibility note.** The committed `results.txt` snapshot was produced with `Math.random()`. Fresh runs use the seeded PRNG and differ within seed noise; both are reported side-by-side in §4.4.3 where relevant.
+
+## 6. Display window (0–2000) and letter grades — 2026-12-19
+
+**Problem.** The MM fit normalises the geometric mean of the strengths to 1, so Elo is centred on 1000 — but it says nothing about the spread. A wide field could therefore display 2076 at the top (past the S band) and −83 at the bottom (below F) in the same 21-item session. Clamping at 0 was rejected earlier because it collapses weak items onto one score and scrambles their order.
+
+**Rule.** When a field is wider than the display window, compress it around the mean instead of clamping:
+
+```
+k     = min(1, 1000 / max_i |rawScore_i − 1000|)
+score = 1000 + (rawScore_i − 1000) · k
+```
+
+The mean stays exactly 1000, the order and every gap ratio survive (one common factor), the wider tail lands exactly on 0 or 2000, and nothing is clipped. `_rawScores` keeps the untouched Elo fit; `Stats` (the ±CI badge) is evaluated on the compressed scale so the quoted uncertainty matches the score the user sees. A field that already fits the window is left untouched (`k = 1`).
+
+**Grades.** Fixed thresholds only look normal for one particular spread. Measured on simulated sessions, the old 250-point ladder gives `0.1 / 5 / 45 / 45 / 5 / 0.1 / 0` (S…F) for a tight 100-item full ranking and `20 / 15 / 15 / 15 / 15 / 10 / 10` for a 20-item quick ranking — neither is a bell. The new rule puts the six cut points at the fixed normal quantiles of the displayed scores:
+
+| cut | Φ(z) | grade band |
+|-----|------|------------|
+| 1 | 0.0228 | F below |
+| 2 | 0.1151 | E |
+| 3 | 0.3446 | D |
+| 4 | 0.6554 | C |
+| 5 | 0.8849 | B |
+| 6 | 0.9772 | A above → S |
+
+so the histogram is the 2.3 / 9.2 / 23 / 31 / 23 / 9.2 / 2.3 normal histogram whatever the list size, mode or field width. Two details keep the display consistent: the cuts are computed on the **rounded** displayed scores (a cut between two raw values that round to the same number could leave the S or F band empty), and equal scores share a grade (ties are lumped, so a tie-heavy full ranking deviates from the curve only by its tie groups). Below eight items a curve is meaningless — every item would own a band — so the absolute 250-point ladder stays in charge there.
+
+**Simulation (`research/scale_sim.c`, C11).** A standalone C model that mirrors the app pipeline: latent skill ~ Normal(0, σ) Elo, Bradley-Terry votes, full round robin or the Ford-Johnson quick schedule with the app's transitive-closure pseudo-wins, the same MM/MLE (`W = wins + 0.5`, geometric-mean renormalisation, 1e-7), Elo `400/ln(10)`, the shrink above and the grade rules. `research/scale_results.txt` holds 1,000 trials per cell for N ∈ {20, 100} × {quick, full} × σ ∈ {150, 300, 600} Elo. The model was validated against the real page under jsdom: the 20-item quick score SD it predicts (531 at k = 0.953 → 557 pre-shrink) matches the app's measured 557.2, and quick sessions need the shrink 100 % of the time in both.
+
+Score spread and shrink behaviour (1,000 trials; SD is measured after the shrink):
+
+| N | mode | σ=150 SD / shrink / k | σ=300 SD / shrink / k | σ=600 SD / shrink / k |
+|---|------|------------------------|------------------------|------------------------|
+| 20 | quick | 531 / 100 % / 0.953 | 531 / 100 % / 0.953 | 531 / 100 % / 0.953 |
+| 20 | full | 172 / 0 % / 1.000 | 292 / 0 % / 1.000 | 423 / 1.6 % / 1.000 |
+| 100 | quick | 420 / 100 % / 0.393 | 420 / 100 % / 0.393 | 420 / 100 % / 0.393 |
+| 100 | full | 155 / 0 % / 1.000 | 297 / 14.3 % / 0.989 | 390 / 100 % / 0.713 |
+
+Grade share (%) at σ = 300, old fixed ladder versus the normal curve:
+
+| N | mode | old 250-point ladder (S…F) | normal curve (S…F) |
+|---|------|-----------------------------|---------------------|
+| 20 | quick | 20.0 / 15.0 / 15.0 / 15.0 / 15.0 / 10.0 / 10.0 | 5.0 / 10.0 / 20.0 / 30.0 / 20.0 / 10.0 / 5.0 |
+| 20 | full | 4.7 / 14.7 / 30.6 / 30.5 / 14.9 / 3.7 / 0.9 | 6.2 / 11.1 / 20.3 / 30.0 / 19.3 / 9.1 / 4.0 |
+| 100 | quick | 13.0 / 18.0 / 22.0 / 19.0 / 14.0 / 9.0 / 5.0 | 3.0 / 9.0 / 23.0 / 30.0 / 23.0 / 9.0 / 3.0 |
+| 100 | full | 4.6 / 15.2 / 30.2 / 30.2 / 15.2 / 3.9 / 0.6 | 3.3 / 9.2 / 23.2 / 30.0 / 22.8 / 8.8 / 2.7 |
+
+**Findings.**
+1. **Quick mode is nearly data-independent.** The transitive closure turns the sorted comparison schedule into a near-complete order, so the pseudo-wins are almost the same in every session: the score ladder (and therefore the shrink factor — 0.953 at N=20, 0.393 at N=100) does not change with the true skill width at all. Full mode is the data-driven one. This is pre-existing behaviour of the closure, not of the shrink; it is why fixed bands are so unstable between the two modes.
+2. **A fixed ladder cannot be normal in both modes** (20 % S in quick versus 0.1 % S in full at the same thresholds). The curve is the only rule that delivers the bell for every N, mode and field width; the simulation lands within ≈1 point of the target wherever ties do not dominate, and within its tie groups otherwise.
+3. **The window makes the tails meaningful.** Before the change the S/F overflow hid the fact that consecutive quick sessions produce nearly identical ladders; inside 0–2000 the top and bottom are always on-scale, and `k` tells a wide field apart.
+
+**Reproduce.**
+
+```sh
+gcc -O2 -std=c11 -o scale_sim research/scale_sim.c -lm
+./scale_sim 1000          # writes the tables above to stdout (research/scale_results.txt)
+cd verify && npm ci && npm run verify   # S8 checks the window, the shrink transform and the curve
+```

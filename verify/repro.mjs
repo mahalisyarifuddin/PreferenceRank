@@ -9,10 +9,16 @@
  *   1. Injective — distinct displayed scores == distinct MLE strengths.
  *   2. Monotone  — ordering by `scores` matches ordering by `_rawScores`.
  *   3. True ties stay tied (equal strengths ⇒ equal scores).
- *   4. Mean score stays 1000 (getGrade() thresholds keep their meaning).
- *   5. The scale is never widened.
- *   6. `_rawScores` is left untouched (Stats depends on the raw Elo values).
- *   7. Deterministic, no new runtime dependencies.
+ *   4. Mean score stays 1000.
+ *   5. The scale is never widened, and the displayed scale never leaves the
+ *      0..2000 window: `scores` is exactly the MLE fit (`_rawScores`) with
+ *      every deviation from 1000 compressed by one common factor.
+ *   6. `_rawScores` keeps the untouched Elo fit (the shrink is display-only
+ *      for the window, Stats is evaluated on the compressed scale).
+ *   7. Letter grades follow the normal curve of the field (2/9/23/31/23/9/2
+ *      for S..F) and fall back to the absolute 250-point ladder below eight
+ *      items.
+ *   8. Deterministic, no new runtime dependencies.
  *
  * Runs the real PreferenceRank.html under jsdom. Every session is driven by a
  * seeded PRNG, so the numbers are reproducible run to run.
@@ -416,6 +422,59 @@ async function main() {
 			Object.defineProperty(window.navigator,'clipboard',{configurable:true,value});
 			await window.app.copyResults();
 			check(window.document.querySelector('#manualCopy textarea')?.value === clipboard.text, 'manual copy contains identical TSV');
+		}
+	}
+
+	/* ---- Scenario 8: 0..2000 window and the normal grade curve -------- */
+	console.log('\n=== S8: score window 0..2000 and normal-curve letter grades ===');
+	{
+		const TARGET = [2.3, 9.2, 23, 31, 23, 9.2, 2.3]; // S A B C D E F
+		const share = app => {
+			const counts = Array(7).fill(0);
+			for (const value of app.scores)
+				counts['FEDCBAS'.indexOf(app.getGrade(Math.round(value)))]++;
+			/* share() reports S..F, target order, not index order */
+			return counts.map(count => 100 * count / app.scores.length).reverse();
+		};
+		for (const [n, quick, seed, power] of [[52, true, 808, 1.34], [40, false, 909, 1.06], [30, true, 707, 1.5]]) {
+			const booted = boot(seed);
+			const { rng } = booted;
+			const strength = itemList(n).map((_, i) => Math.pow(power, i));
+			const decide = (a, b) => rng() < strength[a] / (strength[a] + strength[b]) ? 1 : 0;
+			const app = runSession(booted, { items: itemList(n), quick, ties: false, decide });
+			const m = metrics(app);
+			const k = Math.min(1, 1e3 / Math.max(...app._rawScores.map(v => Math.abs(v - 1e3))));
+			check(m.min >= 0 && m.max <= 2000, `N=${n} ${quick ? 'quick' : 'full'}: scores inside 0..2000 (${m.min.toFixed(1)}..${m.max.toFixed(1)})`);
+			check(k === 1 || m.min <= 1e-6 || m.max >= 2000 - 1e-6, `N=${n}: the wider tail lands on the window edge (k=${k.toFixed(4)})`);
+			let err = 0;
+			for (let i = 0; i < n; i++)
+				err = Math.max(err, Math.abs(app.scores[i] - (1e3 + (app._rawScores[i] - 1e3) * k)));
+			check(err < 1e-9, `N=${n}: scores = 1000 + (raw - 1000) * ${k.toFixed(4)}`);
+			const grades = share(app);
+			/* equal scores must share a grade, so a tie-heavy field can
+			   only be tested against the curve up to its tie lumps */
+			const deviation = grades.reduce((sum, v, g) => sum + Math.abs(v - TARGET[g]), 0) / 200;
+			check(deviation <= 0.2, `N=${n}: grade mixes follow the normal curve (${grades.map(v => v.toFixed(1)).join('/')}, TV=${(deviation * 100).toFixed(1)}%)`);
+			const seen = new Set(app.scores.map(value => app.getGrade(Math.round(value))));
+			check(seen.size >= 5, `N=${n}: the curve actually spreads across grades (${[...seen].sort().join('')})`);
+		}
+		/* below eight items the absolute ladder is in charge: no curve */
+		{
+			const booted = boot(616);
+			const { rng } = booted;
+			const app = runSession(booted, { items: itemList(5), quick: false, ties: false, decide: () => rng() < .5 ? 1 : 0 });
+			check(app.gradeCuts === null, 'N=5: no curve fits a five-item field');
+			const letters = app.scores.map(value => app.getGrade(Math.round(value)));
+			check(!letters.includes('S') && !letters.includes('F'), `N=5: absolute ladder used (${letters.join('')})`);
+		}
+		/* the shrink must not fire for a field that already fits the window */
+		{
+			const booted = boot(515);
+			const { rng } = booted;
+			const decide = (a, b) => rng() < .5 ? 1 : 0;
+			const app = runSession(booted, { items: itemList(14), quick: false, ties: true, decide });
+			const inWindow = app._rawScores.every(v => v >= 0 && v <= 2000);
+			check(!inWindow || app.scores.every((v, i) => v === app._rawScores[i]), 'a field that fits 0..2000 is not touched');
 		}
 	}
 
