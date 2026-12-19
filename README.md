@@ -50,7 +50,7 @@ Based on a **knee point analysis**, the convergence threshold is set to 1e-7. Th
 - **Scientific Scoring**: Utilizes the Bradley-Terry Elo rating system for accurate results.
 - **Uncertainty Estimates**: Visualizes ranking confidence with "Rank Spread" and "Confidence Interval (CI)" details, available in both **Quick Rank** and **Full Rank** modes.
 - **Matches Count**: View the number of battles each item participated in for deeper insights.
-- **Letter Grades**: Optional letter grade system (S, A, B, C, D, E, F) cut at the field's normal-curve quantiles with **the median on the B/C boundary**, so the better half of the list is B or above and the worse half C or below (≈2 / 14 / 34 | median | 34 / 14 / 2, plus F for a −3σ outlier); lists shorter than eight items fall back to the absolute 250-point Elo ladder.
+- **Letter Grades**: Optional letter grade system (S, A, B, C, D, E, F) cut at the field's quantiles with **the median on the B/C boundary**, so the better half of the list is B or above and the worse half C or below. The upper half keeps the normal cuts (≈2 / 14 / 34) and the lower tail is widened (22 / 15 / 10 / 3) so E always outnumbers F even on a 20-item list; lists shorter than eight items fall back to the absolute 250-point Elo ladder.
 - **Undo and Ties**: Easily undo your last choice or allow for ties in the rankings.
 - **Lightweight**: A single HTML file with no external dependencies, making it portable and fast.
 - **Theme Options**: Choose between light, dark, or auto themes for a personalized experience.

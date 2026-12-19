@@ -2212,12 +2212,14 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 						elements.tieWrap.classList.toggle('hidden', !enabled);
 					this.updateHelp();
 				}
-				/* Letter grades follow the normal curve of the field, cut
-				   at z = 0, ±1, ±2, ±3: the median itself is the B/C
-				   boundary, so the better half of the field is B or above
-				   and the worse half is C or below. The S..F histogram is
-				   the 0.1/2.3/13.6/34.1 | 34.1/13.6/2.3 normal histogram
-				   whatever the list size, mode or field width. The old
+				/* Letter grades follow the field's distribution with the
+				   median on the B/C boundary: the better half of the field
+				   is B or above, the worse half is C or below. The upper
+				   half keeps the normal z = +1/+2 cuts (B 34 %, A 14 %,
+				   S 2 %); the lower tail is deliberately wider (C 22 %,
+				   D 15 %, E 10 %, F 3 %) so that E still outnumbers F on
+				   short lists, where a normal 2.3 % E band would round to
+				   zero items while the bottom item is always F. The old
 				   fixed 250-point ladder only looked normal for one
 				   particular spread: tight fields were all B/C/D, wide
 				   fields piled items into S and F. Below eight items a
@@ -2233,8 +2235,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 					const sorted = Float64Array.from(scores, Math.round).sort();
 					if (!(sorted[n - 1] > sorted[0]))
 						return null;
-					/* Φ(-3), Φ(-2), Φ(-1), Φ(0), Φ(1), Φ(2) */
-					return [0.00135, 0.02275, 0.15866, 0.5, 0.84134, 0.97725].map(p => {
+					/* F/E, E/D, D/C, C/B (median), B/A, A/S */
+					return [0.03, 0.13, 0.28, 0.5, 0.84134, 0.97725].map(p => {
 						const x = p * (n - 1), i = Math.floor(x), f = x - i;
 						return i + 1 < n ? sorted[i] * (1 - f) + sorted[i + 1] * f : sorted[n - 1];
 					});

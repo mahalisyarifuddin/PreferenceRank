@@ -352,7 +352,7 @@ static const char *schemeName[NSCH] = {
 	"curve normal 2.0/1.2/0.4",
 	"curve normal 1.75/1.0/0.35",
 	"curve normal 1.6/0.9/0.35",
-	"curve median z 3/2/1/0",
+	"curve median 3/10/15/22",
 	"rank normal 1.75/1.0/0.35"
 };
 
@@ -371,9 +371,10 @@ static const double zMedium[6] = { -1.6, -0.9, -0.35, 0.35, 0.9, 1.6 };
 static const double pNormal[6] = { 0.02275, 0.11507, 0.34458, 0.65542, 0.88493, 0.97725 };
 static const double pWide[6] = { 0.04006, 0.15866, 0.36317, 0.63683, 0.84134, 0.95994 };
 static const double pMedium[6] = { 0.05480, 0.18406, 0.36317, 0.63683, 0.81594, 0.94520 };
-/* median split: Φ(-3), Φ(-2), Φ(-1), Φ(0), Φ(1), Φ(2) — the median is
-   the B/C boundary, so the better half of the field is B or above */
-static const double pMedian[6] = { 0.00135, 0.02275, 0.15866, 0.5, 0.84134, 0.97725 };
+/* median split, recalibrated for discrete counts: the median is the B/C
+   boundary and the lower tail is widened so E always outnumbers F —
+   F 3 %, E 10 %, D 15 %, C 22 %, B 34.1 %, A 13.6 %, S 2.3 % */
+static const double pMedian[6] = { 0.03, 0.13, 0.28, 0.5, 0.84134, 0.97725 };
 
 typedef struct {
 	long long count[7];

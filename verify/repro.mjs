@@ -15,9 +15,9 @@
  *      every deviation from 1000 compressed by one common factor.
  *   6. `_rawScores` keeps the untouched Elo fit (the shrink is display-only
  *      for the window, Stats is evaluated on the compressed scale).
- *   7. Letter grades follow the normal curve of the field (2/9/23/31/23/9/2
- *      for S..F) and fall back to the absolute 250-point ladder below eight
- *      items.
+ *   7. Letter grades follow the field's median-split curve (the median is the
+ *      B/C boundary, E outnumbers F) and fall back to the absolute 250-point
+ *      ladder below eight items.
  *   8. Deterministic, no new runtime dependencies.
  *
  * Runs the real PreferenceRank.html under jsdom. Every session is driven by a
@@ -428,8 +428,8 @@ async function main() {
 	/* ---- Scenario 8: 0..2000 window and the normal grade curve -------- */
 	console.log('\n=== S8: score window 0..2000 and normal-curve letter grades ===');
 	{
-		/* median on the B/C boundary: z = 0, ±1, ±2, ±3 */
-		const TARGET = [2.3, 13.6, 34.1, 34.1, 13.6, 2.3, 0.1]; // S A B C D E F
+		/* median on the B/C boundary; lower tail widened so E > F */
+		const TARGET = [2.3, 13.6, 34.1, 22, 15, 10, 3]; // S A B C D E F
 		const share = app => {
 			const counts = Array(7).fill(0);
 			for (const value of app.scores)
@@ -467,6 +467,10 @@ async function main() {
 			const maxTie = Math.max(...rounded.values());
 			const better = app.scores.filter(value => 'SAB'.includes(app.getGrade(Math.round(value)))).length;
 			check(Math.abs(better - n / 2) <= Math.max(1, maxTie), `N=${n}: the median is the B/C boundary (${better} of ${n} are B or better)`);
+			/* a tied bottom group can inflate F, so equality is only
+			   tolerated on the tie-prone full ranking */
+			check(quick ? grades[5] > grades[6] : grades[5] >= grades[6],
+				`N=${n}: E outnumbers F (${grades[5].toFixed(1)}% vs ${grades[6].toFixed(1)}%)`);
 		}
 		/* below eight items the absolute ladder is in charge: no curve */
 		{
