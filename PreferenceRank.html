@@ -1980,6 +1980,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 				constructor() {
 					Object.assign(this, {
 						scores: [],
+						gradeCuts: null,
 						matches: [],
 						history: [],
 						swaps: {},
@@ -2167,6 +2168,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 					this.showGrade = Boolean(battle.showGrade);
 					elements.showGrade.checked = this.showGrade;
 					this.scores = Array(this.items.length).fill(1000);
+					this.gradeCuts = null;
 					this.provider = new (battle.providerType === 'quick' ? QuickPairProvider : FullPairProvider)(this.items.length);
 					Object.assign(this.provider, battle.provider);
 					this._rebuildReach();
@@ -2210,7 +2212,42 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 						elements.tieWrap.classList.toggle('hidden', !enabled);
 					this.updateHelp();
 				}
+				/* Letter grades follow the field's distribution with the
+				   median on the B/C boundary: the better half of the field
+				   is B or above, the worse half is C or below. The upper
+				   half keeps the normal z = +1/+2 cuts (B 34 %, A 14 %,
+				   S 2 %); the lower tail is deliberately wider (C 22 %,
+				   D 15 %, E 10 %, F 3 %) so that E still outnumbers F on
+				   short lists, where a normal 2.3 % E band would round to
+				   zero items while the bottom item is always F. The old
+				   fixed 250-point ladder only looked normal for one
+				   particular spread: tight fields were all B/C/D, wide
+				   fields piled items into S and F. Below eight items a
+				   curve is meaningless (each item would own a band), so the
+				   absolute 250-point ladder stays in charge there. */
+				_gradeCuts(scores) {
+					const n = scores.length;
+					if (n < 8)
+						return null;
+					/* cut on the displayed (rounded) scores: a cut placed
+					   between two raw values that round to the same number
+					   could otherwise leave the top or bottom band empty */
+					const sorted = Float64Array.from(scores, Math.round).sort();
+					if (!(sorted[n - 1] > sorted[0]))
+						return null;
+					/* F/E, E/D, D/C, C/B (median), B/A, A/S */
+					return [0.03, 0.13, 0.28, 0.5, 0.84134, 0.97725].map(p => {
+						const x = p * (n - 1), i = Math.floor(x), f = x - i;
+						return i + 1 < n ? sorted[i] * (1 - f) + sorted[i + 1] * f : sorted[n - 1];
+					});
+				}
 				getGrade(score) {
+					if (this.gradeCuts) {
+						let grade = 0;
+						for (let i = 0; i < this.gradeCuts.length; i++)
+							if (score >= this.gradeCuts[i]) grade = i + 1;
+						return 'FEDCBAS'[grade];
+					}
 					return score >= 1500 ? 'S' : score >= 1250 ? 'A' : score >= 1000 ? 'B' : score >= 750 ? 'C' : score >= 500 ? 'D' : score >= 250 ? 'E' : 'F';
 				}
 				updateHelp() {
@@ -2261,6 +2298,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 					Object.assign(this, {
 						items: unique,
 						scores: Array(n).fill(1e3),
+						gradeCuts: null,
 						matches: [],
 						pair: null,
 						swapped: false,
@@ -2392,13 +2430,24 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 					const rawScores = new Float64Array(n);
 					for (let i = 0; i < n; i++)
 						rawScores[i] = 1000 + Math.log(s[i]) * INV_LOG10;
+					/* The MM loop centres the fit on a geometric mean of 1,
+					   so Elo already has mean 1000, but it says nothing about
+					   the spread: a wide field can push the top past 2000 and
+					   the bottom below 0, overflowing the S and F bands.
+					   Compress every deviation from 1000 by one common factor
+					   instead of clamping: the mean stays 1000, the order and
+					   the meaning of every gap survive, and the wider tail
+					   lands exactly on 0 or 2000. Clamping at 0 (the old
+					   defect) collapsed weak items onto the same score. */
 					this._rawScores = Array.from(rawScores);
-					/* The MM loop normalises s to a geometric mean of 1, so
-					   rawScores is already Elo with mean exactly 1000 and needs
-					   no rescaling. Clamping it at 0 collapsed every weak item
-					   to the same score and scrambled the bottom of the ranking
-					   into input order, so keep the values as they are. */
+					let maxDeviation = 0;
+					for (let i = 0; i < n; i++)
+						maxDeviation = Math.max(maxDeviation, Math.abs(rawScores[i] - 1e3));
+					const shrink = maxDeviation > 1e3 ? 1e3 / maxDeviation : 1;
+					for (let i = 0; i < n; i++)
+						rawScores[i] = 1e3 + (rawScores[i] - 1e3) * shrink;
 					this.scores = Array.from(rawScores);
+					this.gradeCuts = this._gradeCuts(this.scores);
 					this.dirty = false;
 				}
 				_rebuildReach(matches = this.matches) {
@@ -2534,7 +2583,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 					baseRanking.forEach((x,i)=>ranks[x] = i + 1);
 					if (this.items.length > 64 && !this.statsRequested) this.stats = null;
 					else if (dirty || !this.stats)
-						this.stats = Stats.calculate(this.items, this.scores, this.adj, this._rawScores);
+						/* the uncertainty model has to sit on the displayed
+						   (compressed) scale, otherwise the ± badge would
+						   quote Elo points that no longer exist */
+						this.stats = Stats.calculate(this.items, this.scores, this.adj);
 					const sortDir = this.sortState.direction === 'asc' ? 1 : -1;
 					const sorters = {
 						rank: (a,b)=>(this.scores[b] - this.scores[a]) * sortDir,
@@ -2765,6 +2817,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 				reset() {
 					Object.assign(this, {
 						scores: [],
+						gradeCuts: null,
 						matches: [],
 						history: [],
 						provider: null,

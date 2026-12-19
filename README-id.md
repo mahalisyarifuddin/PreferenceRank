@@ -7,7 +7,7 @@ Pengurutan lebih baik, didukung oleh sains.
 PreferenceRank adalah alat yang serbaguna dan ilmiah untuk mengurutkan apa pun yang Anda sukai, terinspirasi oleh penyortir karakter/bias yang viral tetapi ditingkatkan dengan pendekatan yang lebih ketat. Urutkan karakter, makanan, film, atau tujuan wisata favorit Anda dengan presisi dan menyenangkan.
 
 ## Cara Kerja
-PreferenceRank mengurutkan pilihan Anda dengan membandingkannya dalam pasangan. Ini menggunakan **sistem peringkat Elo**, khususnya varian **Bradley-Terry**, untuk memberikan skor pada setiap item berdasarkan pilihan Anda. Ini memberikan peringkat relatif dan transparan yang beradaptasi dengan setiap keputusan yang Anda buat. Skor dihitung pada skala 400 poin dengan rata-rata 1000. Lihat bagian "Mode Peringkat" untuk detail lebih lanjut tentang metode perbandingan.
+PreferenceRank mengurutkan pilihan Anda dengan membandingkannya dalam pasangan. Ini menggunakan **sistem peringkat Elo**, khususnya varian **Bradley-Terry**, untuk memberikan skor pada setiap item berdasarkan pilihan Anda. Ini memberikan peringkat relatif dan transparan yang beradaptasi dengan setiap keputusan yang Anda buat. Skor memakai skala Elo/Bradley-Terry yang berpusat di 1000 dan ditampilkan di dalam **jendela tetap 0–2000**: bila daftar yang lebar mendorong skor teratas melewati 2000 atau terbawah di bawah 0, setiap simpangan dari 1000 dimampatkan dengan satu faktor yang sama, sehingga rata-rata tetap 1000, urutan dan besar setiap jarak tetap terjaga, dan ekor yang lebih lebar mendarat tepat di tepi jendela. Lihat bagian "Mode Peringkat" untuk detail lebih lanjut tentang metode perbandingan.
 
 ## Mode Peringkat
 PreferenceRank menawarkan dua mode berbeda untuk mengurutkan pilihan Anda:
@@ -47,7 +47,7 @@ Berdasarkan **analisis titik lutut**, ambang konvergensi ditetapkan ke 1e-7. Nil
 - **Penilaian Ilmiah**: Menggunakan sistem peringkat Elo Bradley-Terry untuk hasil yang akurat.
 - **Estimasi Ketidakpastian**: Memvisualisasikan kepercayaan peringkat dengan detail "Rentang Peringkat" dan "Interval Kepercayaan (IK)", tersedia di mode **Peringkat Cepat** dan **Peringkat Penuh**. Untuk lebih dari 64 pilihan, skor ditampilkan terlebih dahulu; gunakan tombol estimasi ketidakpastian bila diperlukan.
 - **Jumlah Pertandingan**: Lihat jumlah pertarungan yang diikuti setiap pilihan untuk wawasan lebih mendalam.
-- **Nilai Huruf**: Sistem nilai huruf opsional berdasarkan skor Elo (S, A, B, C, D, E, F).
+- **Nilai Huruf**: Sistem nilai huruf opsional (S, A, B, C, D, E, F) yang dipotong pada kuantil daftar dengan **median tepat di batas B/C**, sehingga separuh terbaik daftar bernilai B ke atas dan separuh terbawah C ke bawah. Separuh atas memakai potongan normal (≈2 / 14 / 34) dan ekor bawah dilebarkan (22 / 15 / 10 / 3) agar E selalu lebih banyak daripada F bahkan pada daftar 20 item; daftar di bawah delapan item kembali memakai tangga Elo absolut 250 poin.
 - **Urungkan dan Seri**: Membatalkan pilihan terakhir Anda dengan mudah atau mengizinkan hasil seri dalam peringkat.
 - **Ringan**: Sebuah file HTML tunggal tanpa dependensi eksternal, membuatnya portabel dan cepat.
 - **Opsi Tema**: Pilih antara tema terang, gelap, atau otomatis untuk pengalaman yang dipersonalisasi.

@@ -7,7 +7,7 @@ Sorting made better, powered by science.
 PreferenceRank is a versatile and scientific tool for ranking anything you like, inspired by viral character/bias sorters but enhanced with a more rigorous approach. Rank your favorite characters, foods, movies, or travel destinations with precision and fun.
 
 ## How It Works
-PreferenceRank sorts your items by comparing them in pairs. It uses an **Elo rating system**, specifically a **Bradley-Terry variant**, to assign a score to each item based on your choices. This provides a transparent and relative ranking that adapts with every decision you make. Scores are calculated on a 400-point scale with an average of 1000. See the "Ranking Modes" section for more details on the comparison methods.
+PreferenceRank sorts your items by comparing them in pairs. It uses an **Elo rating system**, specifically a **Bradley-Terry variant**, to assign a score to each item based on your choices. This provides a transparent and relative ranking that adapts with every decision you make. Scores use the Elo/Bradley-Terry scale centred on 1000 and are displayed inside a fixed **0–2000 window**: when a wide field would push the top above 2000 or the bottom below 0, every deviation from 1000 is compressed by one common factor, so the mean stays 1000, the order and the size of every gap survive, and the wider tail lands on the window edge. See the "Ranking Modes" section for more details on the comparison methods.
 
 ## Ranking Modes
 PreferenceRank offers two distinct modes to sort your items:
@@ -50,7 +50,7 @@ Based on a **knee point analysis**, the convergence threshold is set to 1e-7. Th
 - **Scientific Scoring**: Utilizes the Bradley-Terry Elo rating system for accurate results.
 - **Uncertainty Estimates**: Visualizes ranking confidence with "Rank Spread" and "Confidence Interval (CI)" details, available in both **Quick Rank** and **Full Rank** modes.
 - **Matches Count**: View the number of battles each item participated in for deeper insights.
-- **Letter Grades**: Optional letter grade system based on Elo scores (S, A, B, C, D, E, F).
+- **Letter Grades**: Optional letter grade system (S, A, B, C, D, E, F) cut at the field's quantiles with **the median on the B/C boundary**, so the better half of the list is B or above and the worse half C or below. The upper half keeps the normal cuts (≈2 / 14 / 34) and the lower tail is widened (22 / 15 / 10 / 3) so E always outnumbers F even on a 20-item list; lists shorter than eight items fall back to the absolute 250-point Elo ladder.
 - **Undo and Ties**: Easily undo your last choice or allow for ties in the rankings.
 - **Lightweight**: A single HTML file with no external dependencies, making it portable and fast.
 - **Theme Options**: Choose between light, dark, or auto themes for a personalized experience.
