@@ -40,7 +40,7 @@
 
 #define MAXN 128
 #define MAXMATCH (MAXN * MAXN)
-#define NSCH 10
+#define NSCH 11
 #define WORDS ((MAXN + 63) / 64)
 
 /* ------------------------------------------------------------------ *
@@ -352,6 +352,7 @@ static const char *schemeName[NSCH] = {
 	"curve normal 2.0/1.2/0.4",
 	"curve normal 1.75/1.0/0.35",
 	"curve normal 1.6/0.9/0.35",
+	"curve median z 3/2/1/0",
 	"rank normal 1.75/1.0/0.35"
 };
 
@@ -370,6 +371,9 @@ static const double zMedium[6] = { -1.6, -0.9, -0.35, 0.35, 0.9, 1.6 };
 static const double pNormal[6] = { 0.02275, 0.11507, 0.34458, 0.65542, 0.88493, 0.97725 };
 static const double pWide[6] = { 0.04006, 0.15866, 0.36317, 0.63683, 0.84134, 0.95994 };
 static const double pMedium[6] = { 0.05480, 0.18406, 0.36317, 0.63683, 0.81594, 0.94520 };
+/* median split: Φ(-3), Φ(-2), Φ(-1), Φ(0), Φ(1), Φ(2) — the median is
+   the B/C boundary, so the better half of the field is B or above */
+static const double pMedian[6] = { 0.00135, 0.02275, 0.15866, 0.5, 0.84134, 0.97725 };
 
 typedef struct {
 	long long count[7];
@@ -454,10 +458,11 @@ int main(int argc, char **argv) {
 					}
 					for (int r = 0; r < n; r++) rankOf[order[r]] = r + 1;
 
-					double curveNV[6], curveWide[6], curveMedium[6];
+					double curveNV[6], curveWide[6], curveMedium[6], curveMedian[6];
 					curveCuts(scoreOut, n, pNormal, curveNV);
 					curveCuts(scoreOut, n, pWide, curveWide);
 					curveCuts(scoreOut, n, pMedium, curveMedium);
+					curveCuts(scoreOut, n, pMedian, curveMedian);
 					double tmp[7];
 					for (int i = 0; i < n; i++) {
 						double sc = round(scoreOut[i]);
@@ -474,7 +479,8 @@ int main(int argc, char **argv) {
 						S->hist[6].count[gradeFixed(sc, curveNV)]++;
 						S->hist[7].count[gradeFixed(sc, curveWide)]++;
 						S->hist[8].count[gradeFixed(sc, curveMedium)]++;
-						S->hist[9].count[gradeRank(rankOf[i], n, zWide)]++;
+						S->hist[9].count[gradeFixed(sc, curveMedian)]++;
+						S->hist[10].count[gradeRank(rankOf[i], n, zWide)]++;
 						for (int s = 0; s < NSCH; s++) S->hist[s].total++;
 					}
 					S->trials++;

@@ -491,18 +491,19 @@ score = 1000 + (rawScore_i − 1000) · k
 
 The mean stays exactly 1000, the order and every gap ratio survive (one common factor), the wider tail lands exactly on 0 or 2000, and nothing is clipped. `_rawScores` keeps the untouched Elo fit; `Stats` (the ±CI badge) is evaluated on the compressed scale so the quoted uncertainty matches the score the user sees. A field that already fits the window is left untouched (`k = 1`).
 
-**Grades.** Fixed thresholds only look normal for one particular spread. Measured on simulated sessions, the old 250-point ladder gives `0.1 / 5 / 45 / 45 / 5 / 0.1 / 0` (S…F) for a tight 100-item full ranking and `20 / 15 / 15 / 15 / 15 / 10 / 10` for a 20-item quick ranking — neither is a bell. The new rule puts the six cut points at the fixed normal quantiles of the displayed scores:
+**Grades.** Fixed thresholds only look normal for one particular spread. Measured on simulated sessions, the old 250-point ladder gives `0.1 / 5 / 45 / 45 / 5 / 0.1 / 0` (S…F) for a tight 100-item full ranking and `20 / 15 / 15 / 15 / 15 / 10 / 10` for a 20-item quick ranking — neither is a bell. Grades are now cut at the fixed normal quantiles of the displayed scores, with **the median itself on the B/C boundary**:
 
-| cut | Φ(z) | grade band |
-|-----|------|------------|
-| 1 | 0.0228 | F below |
-| 2 | 0.1151 | E |
-| 3 | 0.3446 | D |
-| 4 | 0.6554 | C |
-| 5 | 0.8849 | B |
-| 6 | 0.9772 | A above → S |
+| cut | Φ(z) | boundary | band size |
+|-----|------|----------|-----------|
+| 1 | 0.00135 | F / E (z = −3) | F 0.13 % |
+| 2 | 0.02275 | E / D (z = −2) | E 2.3 % |
+| 3 | 0.15866 | D / C (z = −1) | D 13.6 % |
+| 4 | 0.50000 | C / B (z = 0, median) | C 34.1 % |
+| 5 | 0.84134 | B / A (z = +1) | B 34.1 % |
+| 6 | 0.97725 | A / S (z = +2) | A 13.6 % |
+| — | — | — | S 2.3 % |
 
-so the histogram is the 2.3 / 9.2 / 23 / 31 / 23 / 9.2 / 2.3 normal histogram whatever the list size, mode or field width. Two details keep the display consistent: the cuts are computed on the **rounded** displayed scores (a cut between two raw values that round to the same number could leave the S or F band empty), and equal scores share a grade (ties are lumped, so a tie-heavy full ranking deviates from the curve only by its tie groups). Below eight items a curve is meaningless — every item would own a band — so the absolute 250-point ladder stays in charge there.
+So the histogram is `2.3 / 13.6 / 34.1 | median | 34.1 / 13.6 / 2.3 / 0.13` (S…F): the better half of the field is **B or above**, the worse half **C or below**, and F is reserved for a −3σ outlier. Two details keep the display consistent: the cuts are computed on the **rounded** displayed scores (a cut between two raw values that round to the same number could leave the top or bottom band empty), and equal scores share a grade (ties are lumped, so a tie-heavy full ranking deviates from the curve only by its tie groups). Below eight items a curve is meaningless — every item would own a band — so the absolute 250-point ladder stays in charge there.
 
 **Simulation (`research/scale_sim.c`, C11).** A standalone C model that mirrors the app pipeline: latent skill ~ Normal(0, σ) Elo, Bradley-Terry votes, full round robin or the Ford-Johnson quick schedule with the app's transitive-closure pseudo-wins, the same MM/MLE (`W = wins + 0.5`, geometric-mean renormalisation, 1e-7), Elo `400/ln(10)`, the shrink above and the grade rules. `research/scale_results.txt` holds 1,000 trials per cell for N ∈ {20, 100} × {quick, full} × σ ∈ {150, 300, 600} Elo. The model was validated against the real page under jsdom: the 20-item quick score SD it predicts (531 at k = 0.953 → 557 pre-shrink) matches the app's measured 557.2, and quick sessions need the shrink 100 % of the time in both.
 
@@ -515,24 +516,28 @@ Score spread and shrink behaviour (1,000 trials; SD is measured after the shrink
 | 100 | quick | 420 / 100 % / 0.393 | 420 / 100 % / 0.393 | 420 / 100 % / 0.393 |
 | 100 | full | 155 / 0 % / 1.000 | 297 / 14.3 % / 0.989 | 390 / 100 % / 0.713 |
 
-Grade share (%) at σ = 300, old fixed ladder versus the normal curve:
+Grade share (%) at σ = 300, old fixed ladder versus the median-cut normal curve:
 
-| N | mode | old 250-point ladder (S…F) | normal curve (S…F) |
-|---|------|-----------------------------|---------------------|
-| 20 | quick | 20.0 / 15.0 / 15.0 / 15.0 / 15.0 / 10.0 / 10.0 | 5.0 / 10.0 / 20.0 / 30.0 / 20.0 / 10.0 / 5.0 |
-| 20 | full | 4.7 / 14.7 / 30.6 / 30.5 / 14.9 / 3.7 / 0.9 | 6.2 / 11.1 / 20.3 / 30.0 / 19.3 / 9.1 / 4.0 |
-| 100 | quick | 13.0 / 18.0 / 22.0 / 19.0 / 14.0 / 9.0 / 5.0 | 3.0 / 9.0 / 23.0 / 30.0 / 23.0 / 9.0 / 3.0 |
-| 100 | full | 4.6 / 15.2 / 30.2 / 30.2 / 15.2 / 3.9 / 0.6 | 3.3 / 9.2 / 23.2 / 30.0 / 22.8 / 8.8 / 2.7 |
+| N | mode | old 250-point ladder (S…F) | median-cut curve (S…F) |
+|---|------|-----------------------------|-------------------------|
+| 20 | quick | 20.0 / 15.0 / 15.0 / 15.0 / 15.0 / 10.0 / 10.0 | 5.0 / 15.0 / 30.0 / 30.0 / 15.0 / 0.0 / 5.0 |
+| 20 | full | 4.7 / 14.7 / 30.6 / 30.5 / 14.9 / 3.7 / 0.9 | 6.2 / 16.1 / 30.5 / 29.5 / 13.7 / 0.0 / 4.0 |
+| 100 | quick | 13.0 / 18.0 / 22.0 / 19.0 / 14.0 / 9.0 / 5.0 | 3.0 / 13.0 / 34.0 / 34.0 / 13.0 / 2.0 / 1.0 |
+| 100 | full | 4.6 / 15.2 / 30.2 / 30.2 / 15.2 / 3.9 / 0.6 | 3.3 / 13.3 / 34.1 / 33.8 / 12.7 / 1.9 / 0.9 |
+
+At σ = 600 the same column reads 5.0 / 15.0 / 30.0 / 30.0 / 15.0 / 0.0 / 5.0 (20 quick), 5.9 / 16.1 / 30.2 / 29.7 / 13.9 / 0.0 / 4.2 (20 full), 3.0 / 13.0 / 34.0 / 34.0 / 13.0 / 2.0 / 1.0 (100 quick) and 3.3 / 13.1 / 34.0 / 34.0 / 12.9 / 1.8 / 0.8 (100 full) — the curve is field-width invariant, the ladder is not.
 
 **Findings.**
 1. **Quick mode is nearly data-independent.** The transitive closure turns the sorted comparison schedule into a near-complete order, so the pseudo-wins are almost the same in every session: the score ladder (and therefore the shrink factor — 0.953 at N=20, 0.393 at N=100) does not change with the true skill width at all. Full mode is the data-driven one. This is pre-existing behaviour of the closure, not of the shrink; it is why fixed bands are so unstable between the two modes.
 2. **A fixed ladder cannot be normal in both modes** (20 % S in quick versus 0.1 % S in full at the same thresholds). The curve is the only rule that delivers the bell for every N, mode and field width; the simulation lands within ≈1 point of the target wherever ties do not dominate, and within its tie groups otherwise.
-3. **The window makes the tails meaningful.** Before the change the S/F overflow hid the fact that consecutive quick sessions produce nearly identical ladders; inside 0–2000 the top and bottom are always on-scale, and `k` tells a wide field apart.
+3. **The median holds the B/C line.** The measured "B or better" share is the top half of the field (26/52, 20/40, 15/30 in the verification sessions), so B always means better than the field's midpoint and C always means worse, independent of the score spread.
+4. **Small lists quantise the tails.** At N=20 an E band (2.3 % ≈ 0.5 items) usually rounds to zero items and F to one; E and F only become populated from roughly N ≥ 50. That is honest quantisation, not a missing grade: the bands exist, the field simply has no item in them.
+5. **The window makes the tails meaningful.** Before the change the S/F overflow hid the fact that consecutive quick sessions produce nearly identical ladders; inside 0–2000 the top and bottom are always on-scale, and `k` tells a wide field apart.
 
 **Reproduce.**
 
 ```sh
 gcc -O2 -std=c11 -o scale_sim research/scale_sim.c -lm
 ./scale_sim 1000          # writes the tables above to stdout (research/scale_results.txt)
-cd verify && npm ci && npm run verify   # S8 checks the window, the shrink transform and the curve
+cd verify && npm ci && npm run verify   # S8 checks the window, the shrink transform, the curve and the median cut
 ```

@@ -428,7 +428,8 @@ async function main() {
 	/* ---- Scenario 8: 0..2000 window and the normal grade curve -------- */
 	console.log('\n=== S8: score window 0..2000 and normal-curve letter grades ===');
 	{
-		const TARGET = [2.3, 9.2, 23, 31, 23, 9.2, 2.3]; // S A B C D E F
+		/* median on the B/C boundary: z = 0, ±1, ±2, ±3 */
+		const TARGET = [2.3, 13.6, 34.1, 34.1, 13.6, 2.3, 0.1]; // S A B C D E F
 		const share = app => {
 			const counts = Array(7).fill(0);
 			for (const value of app.scores)
@@ -456,7 +457,16 @@ async function main() {
 			const deviation = grades.reduce((sum, v, g) => sum + Math.abs(v - TARGET[g]), 0) / 200;
 			check(deviation <= 0.2, `N=${n}: grade mixes follow the normal curve (${grades.map(v => v.toFixed(1)).join('/')}, TV=${(deviation * 100).toFixed(1)}%)`);
 			const seen = new Set(app.scores.map(value => app.getGrade(Math.round(value))));
-			check(seen.size >= 5, `N=${n}: the curve actually spreads across grades (${[...seen].sort().join('')})`);
+			check(seen.size >= 4, `N=${n}: the curve actually spreads across grades (${[...seen].sort().join('')})`);
+			/* the median must be the B/C boundary */
+			const rounded = new Map();
+			for (const value of app.scores) {
+				const r = Math.round(value);
+				rounded.set(r, (rounded.get(r) || 0) + 1);
+			}
+			const maxTie = Math.max(...rounded.values());
+			const better = app.scores.filter(value => 'SAB'.includes(app.getGrade(Math.round(value)))).length;
+			check(Math.abs(better - n / 2) <= Math.max(1, maxTie), `N=${n}: the median is the B/C boundary (${better} of ${n} are B or better)`);
 		}
 		/* below eight items the absolute ladder is in charge: no curve */
 		{

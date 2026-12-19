@@ -2212,13 +2212,15 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 						elements.tieWrap.classList.toggle('hidden', !enabled);
 					this.updateHelp();
 				}
-				/* Letter grades follow the normal curve of the field. The cut
-				   points sit at the fixed Φ(z) quantiles of the displayed
-				   scores, so the S..F histogram is the 2/9/23/31/23/9/2
-				   normal histogram whatever the list size, mode or field
-				   width. The old fixed 250-point ladder only looked normal
-				   for one particular spread: tight fields were all B/C/D,
-				   wide fields piled items into S and F. Below eight items a
+				/* Letter grades follow the normal curve of the field, cut
+				   at z = 0, ±1, ±2, ±3: the median itself is the B/C
+				   boundary, so the better half of the field is B or above
+				   and the worse half is C or below. The S..F histogram is
+				   the 0.1/2.3/13.6/34.1 | 34.1/13.6/2.3 normal histogram
+				   whatever the list size, mode or field width. The old
+				   fixed 250-point ladder only looked normal for one
+				   particular spread: tight fields were all B/C/D, wide
+				   fields piled items into S and F. Below eight items a
 				   curve is meaningless (each item would own a band), so the
 				   absolute 250-point ladder stays in charge there. */
 				_gradeCuts(scores) {
@@ -2231,7 +2233,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 					const sorted = Float64Array.from(scores, Math.round).sort();
 					if (!(sorted[n - 1] > sorted[0]))
 						return null;
-					return [0.0228, 0.1151, 0.3446, 0.6554, 0.8849, 0.9772].map(p => {
+					/* Φ(-3), Φ(-2), Φ(-1), Φ(0), Φ(1), Φ(2) */
+					return [0.00135, 0.02275, 0.15866, 0.5, 0.84134, 0.97725].map(p => {
 						const x = p * (n - 1), i = Math.floor(x), f = x - i;
 						return i + 1 < n ? sorted[i] * (1 - f) + sorted[i + 1] * f : sorted[n - 1];
 					});

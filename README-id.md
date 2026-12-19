@@ -47,7 +47,7 @@ Berdasarkan **analisis titik lutut**, ambang konvergensi ditetapkan ke 1e-7. Nil
 - **Penilaian Ilmiah**: Menggunakan sistem peringkat Elo Bradley-Terry untuk hasil yang akurat.
 - **Estimasi Ketidakpastian**: Memvisualisasikan kepercayaan peringkat dengan detail "Rentang Peringkat" dan "Interval Kepercayaan (IK)", tersedia di mode **Peringkat Cepat** dan **Peringkat Penuh**. Untuk lebih dari 64 pilihan, skor ditampilkan terlebih dahulu; gunakan tombol estimasi ketidakpastian bila diperlukan.
 - **Jumlah Pertandingan**: Lihat jumlah pertarungan yang diikuti setiap pilihan untuk wawasan lebih mendalam.
-- **Nilai Huruf**: Sistem nilai huruf opsional (S, A, B, C, D, E, F) yang diambil dari kurva normal daftar (2/9/23/31/23/9/2), sehingga sebaran nilai berbentuk lonceng untuk ukuran daftar dan mode apa pun; daftar di bawah delapan item kembali memakai tangga Elo absolut 250 poin.
+- **Nilai Huruf**: Sistem nilai huruf opsional (S, A, B, C, D, E, F) yang dipotong pada kuantil kurva normal daftar dengan **median tepat di batas B/C**, sehingga separuh terbaik daftar bernilai B ke atas dan separuh terbawah C ke bawah (≈2 / 14 / 34 | median | 34 / 14 / 2, ditambah F untuk pencilan −3σ); daftar di bawah delapan item kembali memakai tangga Elo absolut 250 poin.
 - **Urungkan dan Seri**: Membatalkan pilihan terakhir Anda dengan mudah atau mengizinkan hasil seri dalam peringkat.
 - **Ringan**: Sebuah file HTML tunggal tanpa dependensi eksternal, membuatnya portabel dan cepat.
 - **Opsi Tema**: Pilih antara tema terang, gelap, atau otomatis untuk pengalaman yang dipersonalisasi.
