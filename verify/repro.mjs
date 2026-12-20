@@ -191,6 +191,29 @@ async function main() {
 	console.log('PreferenceRank score-calculation verification (jsdom, seeded)\n');
 	let s1;
 
+	/* ---- UX regression: restore the blue feedback fade on each vote --- */
+	console.log('=== UX: blue vote feedback fade ===');
+	{
+		const {window} = boot(321);
+		const {document} = window;
+		const app = window.app;
+		document.getElementById('items').value = itemList(4).join('\n');
+		document.getElementById('quickRank').checked = false;
+		app.start();
+		check(!document.getElementById('saveStatus'), 'no storage-status message is rendered after a successful save');
+		const left = document.getElementById('left');
+		const votedLabel = left.textContent;
+		left.click();
+		check(left.classList.contains('selected'), 'the chosen button turns blue while the next comparison waits');
+		check(left.textContent === votedLabel && app.busy, 'the voted pair stays visible during the fade');
+		const saved = JSON.parse(window.localStorage.getItem('preferenceRankData')).battle;
+		check(saved.step === 1 && saved.matches.length === 1 && JSON.stringify(saved.pair) === JSON.stringify(app.pair),
+			'the vote and next pair are saved before the visual transition ends');
+		window.finishVote?.();
+		check(!['left', 'right', 'tie'].some(id => document.getElementById(id).classList.contains('selected')) && !app.busy,
+			'the blue selection clears when the next comparison appears');
+	}
+
 	/* ---- Scenario 1: 52 items, quick rank — the reported defect ------ */
 	console.log('=== S1: 52 items, quick rank, no ties (seed 52) ===');
 	{
@@ -414,7 +437,7 @@ async function main() {
 			else w.Storage.prototype.setItem = () => {throw new Error('quota');};
 		});
 		const app = runSession({window},{items:itemList(3), quick:false,ties:false,decide:()=>1});
-		check(!app.pair && window.document.getElementById('saveStatus').textContent === app.string('unsaved'), 'storage failure: finish in memory with warning');
+		check(!app.pair && app.scores.length === 3 && !window.document.getElementById('saveStatus'), 'storage failure stays silent; ranking finishes in memory');
 	}
 	{
 		const {window, clipboard} = s1.booted;

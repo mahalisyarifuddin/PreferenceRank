@@ -1204,7 +1204,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 				<input type="checkbox" id="showGrade">
 				<label for="showGrade" id="labelGrade"></label>
 			</div>
-			<small id="saveStatus" role="status"></small>
 			<div id="announcer" class="visually-hidden" aria-live="polite"></div>
 			<button id="undo" class="secondary hidden" disabled></button>
 			<button id="copy" class="secondary hidden"></button>
@@ -1531,8 +1530,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 					placeholderItems: 'Apple\nBlueberry\nCherry',
 					copy: 'Copy Results',
 					copied: 'Copied!',
-					saved: 'Saved locally',
-					unsaved: 'Not saved — keep this tab open.',
 					manualCopy: 'Clipboard unavailable. Select and copy the results below.',
 					largeList: 'Large list: scoring may take time. Continue?',
 					calcStats: 'Calculate uncertainty estimates',
@@ -1589,8 +1586,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 					placeholderItems: 'Apel\nBluberi\nCeri',
 					copy: 'Salin Hasil',
 					copied: 'Disalin!',
-					saved: 'Tersimpan secara lokal',
-					unsaved: 'Belum tersimpan — jangan tutup tab ini.',
 					manualCopy: 'Papan klip tidak tersedia. Pilih dan salin hasil di bawah.',
 					largeList: 'Daftar besar: penghitungan mungkin berlangsung lama. Lanjutkan?',
 					calcStats: 'Hitung estimasi ketidakpastian',
@@ -2101,11 +2096,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 								};
 							})() : (this.pending || null)
 						}));
-						document.getElementById('saveStatus').textContent = this.string('saved');
-					} catch { this.storageWarning(); }
-				}
-				storageWarning() {
-					document.getElementById('saveStatus').textContent = this.string('unsaved');
+					} catch {
+						// Storage is best-effort; keep the current ranking usable in memory.
+					}
 				}
 				load() {
 					try {
@@ -2129,7 +2122,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 							return this.restoreBattle(data.battle);
 						}
 					} catch {
-						this.storageWarning();
+						// Continue with a fresh in-memory session if storage is unavailable.
 					}
 					this.display('inputSection');
 				}
@@ -2507,24 +2500,29 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 					elements.undo.disabled = false;
 					this.updateProgress();
 					this.clear();
-					this.next(result);
-					// The delay only prevents double votes; no durable work is pending.
-					if (this.pair) {
-						this.save();
-						setTimeout(() => { this.busy = false; }, 150);
-					} else this.busy = false;
+					(winner === 'tie' ? elements.tie : elements[winner]).classList.add('selected');
+					this.next(result, true);
+					this.save();
+					setTimeout(() => {
+						if (!this.busy) return;
+						this.clear();
+						if (this.pair) this.render();
+						else this.results();
+						this.busy = false;
+					}, 150);
 				}
-				next(result) {
-					this.clear();
+				next(result, deferRender = false) {
+					if (!deferRender) this.clear();
 					const nextPair = this.nextUnseen(result);
 					if (!nextPair) {
 						this.pair = null;
-						return this.results();
+						if (!deferRender) return this.results();
+						return;
 					}
 					this.pair = nextPair;
 					const swapKey = nextPair[0] < nextPair[1] ? `${nextPair[0]}-${nextPair[1]}` : `${nextPair[1]}-${nextPair[0]}`;
 					this.swapped = this.swaps[swapKey] ??= Math.random() < .5;
-					this.render();
+					if (!deferRender) this.render();
 				}
 				nextUnseen(result) {
 					const n = this.items.length;
